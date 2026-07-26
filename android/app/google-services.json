@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "394639150822",
+    "project_id": "smartroute-india",
+    "storage_bucket": "smartroute-india.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:394639150822:android:0c94123390ac382d537527",
+        "android_client_info": {
+          "package_name": "com.example.smartroute_india"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAkI2wggSE-bt7xy7QqAV_8mhT6G-zNRF0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
