@@ -17,6 +17,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   int _step = 0; // 0: Request OTP, 1: Enter OTP & New Password
   bool _loading = false;
+  bool _obscureNewPassword = true;
+  bool _obscureConfirmPassword = true;
   String? _error;
   String? _successMessage;
 
@@ -225,9 +227,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ] else ...[
                 _field('Verification Code', Icons.pin_outlined, _otpCtrl, keyboardType: TextInputType.number),
                 const SizedBox(height: 16),
-                _field('New Password', Icons.lock_outline, _newPasswordCtrl, obscure: true),
+                _field('New Password', Icons.lock_outline, _newPasswordCtrl, obscure: _obscureNewPassword, isPassword: true, onToggleObscure: () => setState(() => _obscureNewPassword = !_obscureNewPassword)),
                 const SizedBox(height: 16),
-                _field('Confirm New Password', Icons.lock_clock_outlined, _confirmPasswordCtrl, obscure: true),
+                _field('Confirm New Password', Icons.lock_clock_outlined, _confirmPasswordCtrl, obscure: _obscureConfirmPassword, isPassword: true, onToggleObscure: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword)),
                 const SizedBox(height: 32),
                 SizedBox(
                   width: double.infinity,
@@ -259,7 +261,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
   }
 
-  Widget _field(String hint, IconData icon, TextEditingController ctrl, {bool obscure = false, TextInputType? keyboardType}) {
+  Widget _field(String hint, IconData icon, TextEditingController ctrl, {
+    bool obscure = false, 
+    TextInputType? keyboardType,
+    bool isPassword = false,
+    VoidCallback? onToggleObscure,
+  }) {
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.surface,
@@ -275,6 +282,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           hintText: hint,
           hintStyle: const TextStyle(color: AppTheme.mutedTextDark),
           prefixIcon: Icon(icon, color: AppTheme.mutedTextDark, size: 20),
+          suffixIcon: isPassword
+              ? IconButton(
+                  icon: Icon(
+                    obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    color: AppTheme.mutedTextDark,
+                    size: 20,
+                  ),
+                  onPressed: onToggleObscure,
+                )
+              : null,
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 16),
         ),

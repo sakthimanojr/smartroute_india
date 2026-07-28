@@ -6,11 +6,58 @@ class TicketScreen extends StatelessWidget {
   final String from;
   final String to;
   final int cost;
+  final dynamic selectedRoute;
 
-  const TicketScreen({super.key, required this.from, required this.to, required this.cost});
+  const TicketScreen({
+    super.key,
+    required this.from,
+    required this.to,
+    required this.cost,
+    this.selectedRoute,
+  });
+
+  Color _getModeColor(String mode) {
+    switch (mode) {
+      case 'Walk':
+        return AppTheme.accentGreen;
+      case 'Train':
+        return AppTheme.transportTrain;
+      case 'Bus':
+        return AppTheme.transportBus;
+      case 'Metro':
+        return AppTheme.transportMetro;
+      case 'Flight':
+        return const Color(0xFF7B61FF);
+      case 'Cab':
+        return const Color(0xFFFFB800);
+      default:
+        return AppTheme.mutedText;
+    }
+  }
+
+  IconData _getModeIcon(String mode) {
+    switch (mode) {
+      case 'Walk':
+        return Icons.directions_walk;
+      case 'Train':
+        return Icons.train;
+      case 'Bus':
+        return Icons.directions_bus;
+      case 'Metro':
+        return Icons.subway;
+      case 'Flight':
+        return Icons.flight;
+      case 'Cab':
+        return Icons.local_taxi;
+      default:
+        return Icons.directions_run;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final List<dynamic> legs = selectedRoute != null ? (selectedRoute['legs'] ?? []) : [];
+
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
@@ -87,48 +134,84 @@ class TicketScreen extends StatelessWidget {
                   // Route Info
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(from, style: const TextStyle(color: AppTheme.softWhite, fontSize: 18, fontWeight: FontWeight.bold)),
-                            const Icon(Icons.arrow_right_alt, color: AppTheme.mutedText),
-                            Text(to, style: const TextStyle(color: AppTheme.softWhite, fontSize: 18, fontWeight: FontWeight.bold)),
-                          ],
+                        Expanded(
+                          child: Text(
+                            from,
+                            style: const TextStyle(color: AppTheme.softWhite, fontSize: 16, fontWeight: FontWeight.bold),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        const SizedBox(height: 4),
-                        const Text('25 May 2026', style: TextStyle(color: AppTheme.mutedText, fontSize: 13)),
+                        const Icon(Icons.arrow_right_alt, color: AppTheme.mutedText),
+                        Expanded(
+                          child: Text(
+                            to,
+                            style: const TextStyle(color: AppTheme.softWhite, fontSize: 16, fontWeight: FontWeight.bold),
+                            textAlign: TextAlign.end,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  const Text('25 May 2026', style: TextStyle(color: AppTheme.mutedText, fontSize: 13)),
                   
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: Divider(color: AppTheme.borderGlow, height: 1, indent: 16, endIndent: 16),
                   ),
 
-                  // Journey Legs
+                  // Journey Legs (Dynamic if available, else hardcoded fallback)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Column(
-                      children: [
-                        _TicketLeg(
-                          icon: Icons.train,
-                          color: AppTheme.transportTrain,
-                          title: '12671 - KSR Bengaluru Express',
-                          subtitle: '06:30 Chennai Central → 09:10 Katpadi Jn',
-                          seatInfo: 'Coach S4, Seat 23 (Lower)',
-                        ),
-                        const SizedBox(height: 16),
-                        _TicketLeg(
-                          icon: Icons.directions_bus,
-                          color: AppTheme.transportBus,
-                          title: 'KSRTC Express Bus',
-                          subtitle: '09:35 Katpadi Bus Stand → 12:45 Majestic',
-                          seatInfo: 'Seat 14 (Window)',
-                        ),
-                      ],
+                      children: legs.isNotEmpty
+                          ? legs.map<Widget>((leg) {
+                              final mode = leg['mode'] ?? 'Walk';
+                              final operator = leg['operator'] ?? leg['detail'] ?? mode;
+                              final number = leg['number'] ?? leg['train_number'] ?? '';
+                              final startTime = leg['departure'] ?? '';
+                              final endTime = leg['arrival'] ?? '';
+                              final fromSt = leg['from'] ?? leg['from_station'] ?? from;
+                              final toSt = leg['to'] ?? leg['to_station'] ?? to;
+
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: _TicketLeg(
+                                  icon: _getModeIcon(mode),
+                                  color: _getModeColor(mode),
+                                  title: number.isNotEmpty ? '$number - $operator' : operator,
+                                  subtitle: '$startTime $fromSt → $endTime $toSt',
+                                  seatInfo: mode == 'Walk' 
+                                      ? 'Walking route segment'
+                                      : mode == 'Train' 
+                                          ? 'Coach S4, Seat 23 (Lower)' 
+                                          : mode == 'Bus' 
+                                              ? 'Seat 14 (Window)' 
+                                              : 'Confirmed Seat / Ticket',
+                                ),
+                              );
+                            }).toList()
+                          : [
+                              const _TicketLeg(
+                                icon: Icons.train,
+                                color: AppTheme.transportTrain,
+                                title: '12671 - KSR Bengaluru Express',
+                                subtitle: '06:30 Chennai Central → 09:10 Katpadi Jn',
+                                seatInfo: 'Coach S4, Seat 23 (Lower)',
+                              ),
+                              const SizedBox(height: 16),
+                              const _TicketLeg(
+                                icon: Icons.directions_bus,
+                                color: AppTheme.transportBus,
+                                title: 'KSRTC Express Bus',
+                                subtitle: '09:35 Katpadi Bus Stand → 12:45 Majestic',
+                                seatInfo: 'Seat 14 (Window)',
+                              ),
+                            ],
                     ),
                   ),
 
@@ -137,7 +220,7 @@ class TicketScreen extends StatelessWidget {
                     child: Divider(color: AppTheme.borderGlow, height: 1, indent: 16, endIndent: 16),
                   ),
 
-                  // Total
+                  // Total Paid
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     child: Row(
@@ -173,7 +256,16 @@ class TicketScreen extends StatelessWidget {
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => LiveTrackingScreen(from: from, to: to)));
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => LiveTrackingScreen(
+                            from: from,
+                            to: to,
+                            selectedRoute: selectedRoute,
+                          ),
+                        ),
+                      );
                     },
                     icon: const Icon(Icons.location_on, size: 18),
                     label: const Text('Live Tracking', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -201,7 +293,13 @@ class _TicketLeg extends StatelessWidget {
   final String subtitle;
   final String seatInfo;
 
-  const _TicketLeg({required this.icon, required this.color, required this.title, required this.subtitle, required this.seatInfo});
+  const _TicketLeg({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.seatInfo,
+  });
 
   @override
   Widget build(BuildContext context) {

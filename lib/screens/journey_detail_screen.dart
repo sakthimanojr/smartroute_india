@@ -1,22 +1,45 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'booking_review_screen.dart';
+import 'live_tracking_screen.dart';
 
-class JourneyDetailScreen extends StatelessWidget {
+class JourneyDetailScreen extends StatefulWidget {
   final String from;
   final String to;
   final dynamic selectedRoute;
 
-  const JourneyDetailScreen({super.key, required this.from, required this.to, required this.selectedRoute});
+  const JourneyDetailScreen({
+    super.key,
+    required this.from,
+    required this.to,
+    required this.selectedRoute,
+  });
+
+  @override
+  State<JourneyDetailScreen> createState() => _JourneyDetailScreenState();
+}
+
+class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
+  // Tracks which leg's intermediate stops are expanded
+  final Set<int> _expandedLegs = {};
+
+  String _formatDur(int m) {
+    if (m < 60) return '${m}m';
+    int h = m ~/ 60;
+    int rem = m % 60;
+    return rem > 0 ? '${h}h ${rem}m' : '${h}h';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final modes = (selectedRoute['modes_used'] as List?)?.map((m) => m.toString()).toList() ?? 
-                  (selectedRoute['modes'] as List?)?.map((m) => m.toString()).toList() ?? 
+    final selectedRoute = widget.selectedRoute;
+    final modes = (selectedRoute['modes_used'] as List?)?.map((m) => m.toString()).toList() ??
+                  (selectedRoute['modes'] as List?)?.map((m) => m.toString()).toList() ??
                   [selectedRoute['primary_mode']?.toString() ?? 'Unknown'];
 
     final duration = ((selectedRoute['total_time'] ?? selectedRoute['duration_min'] ?? 0) as num).toInt();
     final cost = ((selectedRoute['total_cost'] ?? selectedRoute['cost'] ?? selectedRoute['fare'] ?? 0) as num).toInt();
+    final distance = (selectedRoute['total_distance_km'] ?? selectedRoute['distance_km'] ?? 350).toString();
 
     final bool isBest = selectedRoute['badge'] == 'best' || selectedRoute['best'] == true;
     final bool isFastest = selectedRoute['badge'] == 'fastest';
@@ -54,7 +77,7 @@ class JourneyDetailScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Header
+                  // Header Card
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
@@ -91,19 +114,19 @@ class JourneyDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   
-                  // Timeline Stepper
-                  _buildStepper(context),
+                  // Google Maps-style Vertical Timeline
+                  _buildGoogleStyleTimeline(),
                 ],
               ),
             ),
           ),
           
-          // Footer
+          // Footer with connected buttons
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               color: AppTheme.surface,
-              boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 10, offset: Offset(0, -4))],
+              boxShadow: [BoxShadow(color: Color(0x0A000000), blurRadius: 10, offset: Offset(0, -4))],
             ),
             child: Column(
               children: [
@@ -117,25 +140,57 @@ class JourneyDetailScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('350 km', style: TextStyle(color: AppTheme.softWhite, fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text('$distance km', style: const TextStyle(color: AppTheme.softWhite, fontSize: 16, fontWeight: FontWeight.bold)),
                     Text('₹$cost', style: const TextStyle(color: AppTheme.softWhite, fontSize: 16, fontWeight: FontWeight.bold)),
                   ],
                 ),
                 const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => BookingReviewScreen(selectedRoute: selectedRoute, from: from, to: to)));
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.accentGreen,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => LiveTrackingScreen(from: widget.from, to: widget.to),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.navigation_outlined, color: AppTheme.accentGreen, size: 18),
+                        label: const Text('Start Journey', style: TextStyle(color: AppTheme.accentGreen, fontWeight: FontWeight.bold, fontSize: 14)),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppTheme.accentGreen),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
                     ),
-                    child: const Text('View Seats & Continue', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                  ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => BookingReviewScreen(
+                                selectedRoute: selectedRoute,
+                                from: widget.from,
+                                to: widget.to,
+                              ),
+                            ),
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.accentGreen,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: const Text('View Seats & Continue', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -145,209 +200,376 @@ class JourneyDetailScreen extends StatelessWidget {
     );
   }
 
-  String _formatDur(int m) {
-    if (m < 60) return '${m}m';
-    int h = m ~/ 60;
-    int rem = m % 60;
-    return rem > 0 ? '${h}h ${rem}m' : '${h}h';
-  }
-
-  Widget _buildStepper(BuildContext context) {
-    List<dynamic> legs = selectedRoute['legs'] ?? [];
+  Widget _buildGoogleStyleTimeline() {
+    List<dynamic> legs = widget.selectedRoute['legs'] ?? [];
     if (legs.isEmpty) return const SizedBox();
-    
-    List<Widget> children = [];
-    
+
+    List<Widget> timelineWidgets = [];
+
     for (int i = 0; i < legs.length; i++) {
       final leg = legs[i];
-      final isWalk = leg['mode'] == 'Walk';
-      
+      final mode = leg['mode'] ?? 'Unknown';
+      final isWalk = mode == 'Walk';
+      final isTransit = mode == 'Train' || mode == 'Bus' || mode == 'Metro' || mode == 'Flight';
+
       String startTime = leg['departure'] ?? leg['time'] ?? '';
       String endTime = leg['arrival'] ?? '';
-      
-      String startStation = leg['from_station'] ?? leg['detail']?.split(' to ').first.replaceAll('Flight from ', '').replaceAll('Cab from ', '').replaceAll('Walk from ', '').replaceAll('Walk ', '') ?? from;
-      if (startStation.length > 25) startStation = startStation.substring(0, 25) + '...';
-      
-      String endStation = leg['to_station'] ?? leg['detail']?.split(' to ').last ?? to;
-      if (endStation.length > 25) endStation = endStation.substring(0, 25) + '...';
-
-      children.add(_buildStepNode(startTime, startStation, true));
-      
-      IconData icon = Icons.directions_walk;
-      Color color = AppTheme.mutedText;
-      if (leg['mode'] == 'Train') { icon = Icons.train; color = AppTheme.transportTrain; }
-      else if (leg['mode'] == 'Bus') { icon = Icons.directions_bus; color = AppTheme.transportBus; }
-      else if (leg['mode'] == 'Flight') { icon = Icons.flight; color = const Color(0xFF7B61FF); }
-      else if (leg['mode'] == 'Cab') { icon = Icons.local_taxi; color = const Color(0xFFFFB800); }
-      else if (leg['mode'] == 'Metro') { icon = Icons.subway; color = AppTheme.transportMetro; }
-
-      // Use emoji icon from leg if available
-      final String? legEmoji = leg['icon']?.toString();
-      
       String duration = leg['time'] ?? '${leg['duration_min'] ?? ''}m';
-      
-      bool noTimed = leg['noTimedService'] == true;
+      String startStation = leg['from'] ?? leg['from_station'] ?? widget.from;
+      String endStation = leg['to'] ?? leg['to_station'] ?? widget.to;
+
+      Color modeColor = _getModeColor(mode);
+
+      // Start stop node for this leg
+      timelineWidgets.add(_buildTimelineNode(
+        time: startTime,
+        stopName: startStation,
+        color: modeColor,
+        isFirst: i == 0,
+      ));
+
+      // Connecting leg card/detail
       if (isWalk) {
-        String transferText = 'Walk • $duration';
-        children.add(_buildTransferNode(transferText));
+        timelineWidgets.add(_buildWalkSegment(leg: leg, color: modeColor));
       } else {
-        children.add(_buildLineWithCard(
-          context,
+        timelineWidgets.add(_buildTransitSegment(
+          legIndex: i,
           leg: leg,
-          icon: icon,
-          color: noTimed ? Colors.grey : color,
+          color: modeColor,
           startStation: startStation,
           endStation: endStation,
-          startTime: startTime,
-          endTime: endTime,
           duration: duration,
-          noTimed: noTimed,
-          legEmoji: legEmoji,
         ));
       }
-      
+
+      // If it's the last leg, add the final destination stop node
       if (i == legs.length - 1) {
-        children.add(_buildStepNode(endTime, endStation, true, isLast: true));
+        timelineWidgets.add(_buildTimelineNode(
+          time: endTime,
+          stopName: endStation,
+          color: modeColor,
+          isLast: true,
+        ));
       }
     }
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: children,
+      children: timelineWidgets,
     );
   }
 
-  Widget _buildStepNode(String time, String station, bool isBold, {bool isLast = false}) {
+  Widget _buildTimelineNode({
+    required String time,
+    required String stopName,
+    required Color color,
+    bool isFirst = false,
+    bool isLast = false,
+  }) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        SizedBox(width: 40, child: Text(time, style: const TextStyle(color: AppTheme.softWhite, fontSize: 13, fontWeight: FontWeight.bold))),
+        // Time Column
+        SizedBox(
+          width: 50,
+          child: Text(
+            time,
+            style: const TextStyle(
+              color: AppTheme.softWhite,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
         const SizedBox(width: 8),
+        // Dot & short line spacer
         Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 12, height: 12,
+              width: 14,
+              height: 14,
               decoration: BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppTheme.softWhite, width: 3),
+                border: Border.all(color: color, width: 3),
               ),
             ),
-            if (!isLast) Container(width: 2, height: 20, color: AppTheme.borderGlow),
           ],
         ),
         const SizedBox(width: 16),
-        Expanded(child: Text(station, style: TextStyle(color: AppTheme.softWhite, fontSize: 14, fontWeight: isBold ? FontWeight.bold : FontWeight.w500))),
-      ],
-    );
-  }
-
-  Widget _buildTransferNode(String transferText) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(width: 40),
-        const SizedBox(width: 8),
-        Column(
-          children: [
-            Container(width: 2, height: 10, color: AppTheme.borderGlow),
-            const Icon(Icons.directions_walk, color: AppTheme.mutedTextDark, size: 14),
-            Container(width: 2, height: 10, color: AppTheme.borderGlow),
-          ],
-        ),
-        const SizedBox(width: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8.0),
-          child: Text(transferText, style: const TextStyle(color: AppTheme.mutedTextDark, fontSize: 12, fontStyle: FontStyle.italic)),
+        // Stop Name
+        Expanded(
+          child: Text(
+            stopName,
+            style: const TextStyle(
+              color: AppTheme.softWhite,
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildLineWithCard(BuildContext context, {required dynamic leg, required IconData icon, required Color color, required String startStation, required String endStation, required String startTime, required String endTime, required String duration, bool noTimed = false, String? legEmoji}) {
-    String mode = leg['mode'] ?? 'Unknown';
-    String title = leg['operator'] ?? leg['detail'] ?? mode;
-    int fare = ((leg['cost'] ?? leg['fare'] ?? 0) as num).toInt();
+  Widget _buildWalkSegment({required dynamic leg, required Color color}) {
+    final dist = leg['distance_km'] ?? 0.0;
+    final dur = leg['duration_min'] ?? 0;
+    final distText = dist < 1 ? '${(dist * 1000).toInt()} m' : '${dist.toStringAsFixed(1)} km';
 
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(width: 40),
+          const SizedBox(width: 50),
           const SizedBox(width: 8),
-          Container(width: 2, color: color),
+          // Vertical dotted/line container
+          SizedBox(
+            width: 14,
+            child: Center(
+              child: Container(
+                width: 2,
+                color: color.withOpacity(0.4),
+              ),
+            ),
+          ),
           const SizedBox(width: 16),
+          // Walking Details
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  Icon(Icons.directions_walk, color: color, size: 16),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Walk $dur min ($distText)',
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTransitSegment({
+    required int legIndex,
+    required dynamic leg,
+    required Color color,
+    required String startStation,
+    required String endStation,
+    required String duration,
+  }) {
+    String mode = leg['mode'] ?? 'Unknown';
+    String operator = leg['operator'] ?? leg['detail'] ?? mode;
+    String number = leg['number'] ?? leg['train_number'] ?? '';
+    String classLabel = leg['class_label'] ?? leg['bus_type'] ?? '';
+    String platform = leg['platform'] ?? '';
+    String bay = leg['bay'] ?? '';
+    int fare = ((leg['cost'] ?? leg['fare'] ?? 0) as num).toInt();
+
+    IconData modeIcon = _getModeIcon(mode);
+    List<dynamic> intermediateStops = leg['intermediate_stops'] ?? [];
+    bool isExpanded = _expandedLegs.contains(legIndex);
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(width: 50),
+          const SizedBox(width: 8),
+          // Vertical line
+          SizedBox(
+            width: 14,
+            child: Center(
+              child: Container(
+                width: 4,
+                color: color,
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          // Card Details
           Expanded(
             child: Container(
-              margin: const EdgeInsets.only(bottom: 20, top: 4),
+              margin: const EdgeInsets.symmetric(vertical: 10),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.05),
+                color: color.withOpacity(0.04),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: color.withOpacity(0.2)),
+                border: Border.all(color: color.withOpacity(0.15)),
               ),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Icon + Title + Fare
                   Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
-                        child: Icon(icon, color: color, size: 20),
+                        decoration: BoxDecoration(
+                          color: color.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(modeIcon, color: color, size: 18),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (legEmoji != null)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 2),
-                                child: Text(legEmoji, style: const TextStyle(fontSize: 16)),
+                            Text(
+                              number.isNotEmpty ? '$number - $operator' : operator,
+                              style: const TextStyle(
+                                color: AppTheme.softWhite,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
                               ),
-                            if (noTimed)
-                              const Text('No service at selected time — check other timings', style: TextStyle(fontSize: 11, color: Colors.orange)),
-                            if (!noTimed) Text(title, style: const TextStyle(color: AppTheme.softWhite, fontSize: 14, fontWeight: FontWeight.bold)),
-                            if (noTimed) Text('${mode} available on this route', style: const TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.bold)),
+                            ),
+                            if (classLabel.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  classLabel,
+                                  style: const TextStyle(
+                                    color: AppTheme.mutedTextDark,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),
-                      if (!noTimed && fare > 0)
-                        Text('₹$fare', style: const TextStyle(color: AppTheme.softWhite, fontSize: 14, fontWeight: FontWeight.bold)),
+                      if (fare > 0)
+                        Text(
+                          '₹$fare',
+                          style: const TextStyle(
+                            color: AppTheme.softWhite,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                     ],
                   ),
-                  if (!noTimed) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(startTime, style: const TextStyle(color: AppTheme.softWhite, fontSize: 12, fontWeight: FontWeight.bold)),
-                              Text(startStation, style: const TextStyle(color: AppTheme.mutedText, fontSize: 11), overflow: TextOverflow.ellipsis),
-                            ],
+                  
+                  // Platform / Bay pills
+                  if (platform.isNotEmpty || bay.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.info_outline, color: Colors.blue, size: 12),
+                          const SizedBox(width: 4),
+                          Text(
+                            platform.isNotEmpty ? 'Train departs from $platform' : 'Bus departs from $bay',
+                            style: const TextStyle(
+                              color: Colors.blue,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        Column(
-                          children: [
-                            Text(duration, style: const TextStyle(color: AppTheme.mutedTextDark, fontSize: 10)),
-                            const Icon(Icons.arrow_forward, color: AppTheme.mutedTextDark, size: 14),
-                          ],
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(endTime, style: const TextStyle(color: AppTheme.softWhite, fontSize: 12, fontWeight: FontWeight.bold)),
-                              Text(endStation, style: const TextStyle(color: AppTheme.mutedText, fontSize: 11), overflow: TextOverflow.ellipsis),
-                            ],
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
+                  ],
+
+                  // Intermediate Stops Collapsible section
+                  if (intermediateStops.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          if (isExpanded) {
+                            _expandedLegs.remove(legIndex);
+                          } else {
+                            _expandedLegs.add(legIndex);
+                          }
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(4),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
+                            color: color,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${intermediateStops.length} intermediate stops ($duration)',
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isExpanded) ...[
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Column(
+                          children: intermediateStops.map<Widget>((stop) {
+                            final stopName = stop['name'] ?? '';
+                            final arrTime = stop['arrival'] ?? '';
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                children: [
+                                  // Stop sub-time
+                                  SizedBox(
+                                    width: 40,
+                                    child: Text(
+                                      arrTime,
+                                      style: const TextStyle(
+                                        color: AppTheme.mutedTextDark,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ),
+                                  // Small stop connector dot
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: color,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      stopName,
+                                      style: const TextStyle(
+                                        color: AppTheme.mutedText,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
                   ],
                 ],
               ),
@@ -356,5 +578,43 @@ class JourneyDetailScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Color _getModeColor(String mode) {
+    switch (mode) {
+      case 'Walk':
+        return AppTheme.accentGreen;
+      case 'Train':
+        return AppTheme.transportTrain;
+      case 'Bus':
+        return AppTheme.transportBus;
+      case 'Metro':
+        return AppTheme.transportMetro;
+      case 'Flight':
+        return const Color(0xFF7B61FF);
+      case 'Cab':
+        return const Color(0xFFFFB800);
+      default:
+        return AppTheme.mutedText;
+    }
+  }
+
+  IconData _getModeIcon(String mode) {
+    switch (mode) {
+      case 'Walk':
+        return Icons.directions_walk;
+      case 'Train':
+        return Icons.train;
+      case 'Bus':
+        return Icons.directions_bus;
+      case 'Metro':
+        return Icons.subway;
+      case 'Flight':
+        return Icons.flight;
+      case 'Cab':
+        return Icons.local_taxi;
+      default:
+        return Icons.directions_run;
+    }
   }
 }

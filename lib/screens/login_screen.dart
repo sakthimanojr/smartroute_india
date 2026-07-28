@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import '../widgets/main_shell.dart';
 import '../theme/app_theme.dart';
 import 'forgot_password_screen.dart';
+import 'register_otp_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -18,26 +19,123 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _isLogin   = true;
   bool _loading   = false;
+  bool _obscurePassword = true;
   String? _error;
 
-  Future<void> _submit() async {
-    setState(() { _loading = true; _error = null; });
-    try {
-      Map<String, dynamic> result;
-      if (_isLogin) {
-        result = await ApiService.login(_emailCtrl.text.trim(), _passwordCtrl.text);
+  // Password strength helper state
+  String _passwordStrength = '';
+  Color _strengthColor = Colors.grey;
+
+  @override
+  void initState() {
+    super.initState();
+    _passwordCtrl.addListener(_onPasswordChanged);
+  }
+
+  @override
+  void dispose() {
+    _passwordCtrl.removeListener(_onPasswordChanged);
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  bool _isValidEmail(String email) {
+    return RegExp(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$").hasMatch(email);
+  }
+
+  bool _isStrongPassword(String password) {
+    return RegExp(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#\$&*~._%-]).{8,}$").hasMatch(password);
+  }
+
+  void _onPasswordChanged() {
+    final password = _passwordCtrl.text;
+    if (password.isEmpty) {
+      setState(() { _passwordStrength = ''; });
+      return;
+    }
+    
+    if (password.length < 8) {
+      setState(() {
+        _passwordStrength = 'Too short (min 8 characters)';
+        _strengthColor = Colors.redAccent;
+      });
+      return;
+    }
+
+    bool hasUpper = RegExp(r'[A-Z]').hasMatch(password);
+    bool hasLower = RegExp(r'[a-z]').hasMatch(password);
+    bool hasDigit = RegExp(r'\d').hasMatch(password);
+    bool hasSpecial = RegExp(r'[!@#\$&*~._%-]').hasMatch(password);
+
+    int score = 0;
+    if (hasUpper) score++;
+    if (hasLower) score++;
+    if (hasDigit) score++;
+    if (hasSpecial) score++;
+
+    setState(() {
+      if (score < 4) {
+        _passwordStrength = 'Medium (add upper, lower, digit or symbol)';
+        _strengthColor = Colors.orangeAccent;
       } else {
-        result = await ApiService.register(_nameCtrl.text.trim(), _emailCtrl.text.trim(), _passwordCtrl.text);
+        _passwordStrength = 'Strong password!';
+        _strengthColor = AppTheme.accentGreen;
       }
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('token', result['token']);
-      await prefs.setString('userName', result['user']['name']);
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const MainShell()));
+    });
+  }
+
+  Future<void> _submit() async {
+    final email = _emailCtrl.text.trim();
+    final password = _passwordCtrl.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      setState(() { _error = 'Please fill out all fields'; });
+      return;
+    }
+
+    if (!_isValidEmail(email)) {
+      setState(() { _error = 'Invalid email format (e.g., user@example.com)'; });
+      return;
+    }
+
+    setState(() { _loading = true; _error = null; });
+
+    try {
+      if (_isLogin) {
+        final result = await ApiService.login(email, password);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('token', result['token']);
+        await prefs.setString('userName', result['user']['name'] ?? 'Traveller');
+        await prefs.setString('userEmail', result['user']['email'] ?? email);
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const MainShell()));
+        }
+      } else {
+        // Enforce strong password on register
+        if (!_isStrongPassword(password)) {
+          throw Exception('Password must be at least 8 characters, include uppercase, lowercase, digit, and symbol.');
+        }
+
+        // Call backend to send verification OTP
+        await ApiService.sendSignupOtp(email, password);
+        setState(() { _loading = false; });
+
+        if (mounted) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => RegisterOtpScreen(email: email),
+            ),
+          );
+        }
       }
     } catch (e) {
-      setState(() { _error = e.toString().replaceAll('Exception: ', ''); _loading = false; });
+      setState(() { 
+        _error = e.toString().replaceAll('Exception: ', ''); 
+        _loading = false; 
+      });
     }
   }
 
@@ -69,17 +167,26 @@ class _LoginScreenState extends State<LoginScreen> {
               Text(_isLogin ? 'Welcome back' : 'Create account',
                   style: const TextStyle(color: AppTheme.softWhite, fontSize: 26, fontWeight: FontWeight.bold)),
               const SizedBox(height: 6),
-              Text(_isLogin ? 'Login to plan your journey' : 'Join SmartRoute India',
+              Text(_isLogin ? 'Login to plan your journey' : 'Verify email and build your profile',
                   style: const TextStyle(color: AppTheme.mutedText, fontSize: 14)),
               const SizedBox(height: 32),
 
-              if (!_isLogin) ...[
-                _field('Full name', Icons.person_outline, _nameCtrl),
-                const SizedBox(height: 14),
-              ],
               _field('Email', Icons.email_outlined, _emailCtrl, keyboardType: TextInputType.emailAddress),
               const SizedBox(height: 14),
-              _field('Password', Icons.lock_outline, _passwordCtrl, obscure: true),
+              _field('Password', Icons.lock_outline, _passwordCtrl, obscure: _obscurePassword, isPassword: true, onToggleObscure: () => setState(() => _obscurePassword = !_obscurePassword)),
+              
+              // Password strength indicator for registration
+              if (!_isLogin && _passwordStrength.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    _passwordStrength,
+                    style: TextStyle(color: _strengthColor, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+              
               const SizedBox(height: 6),
               if (_isLogin)
                 Align(
@@ -102,8 +209,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
               if (_error != null)
                 Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
                   child: Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
                 ),
 
@@ -120,7 +228,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   child: _loading
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : Text(_isLogin ? 'Login' : 'Create account', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      : Text(_isLogin ? 'Login' : 'Send Verification Code', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 ),
               ),
               const SizedBox(height: 20),
@@ -139,24 +247,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   )),
                 ),
               ),
-
-              // Skip login for demo
-              const SizedBox(height: 16),
-              Center(
-                child: GestureDetector(
-                  onTap: () async {
-                    final navigator = Navigator.of(context);
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setString('token', 'demo_token');
-                    await prefs.setString('userName', 'Demo User');
-                    if (!mounted) return;
-                    navigator.pushReplacement(
-                      MaterialPageRoute(builder: (_) => const MainShell()));
-                  },
-                  child: const Text('Skip — explore as guest',
-                      style: TextStyle(color: AppTheme.mutedTextDark, fontSize: 13, decoration: TextDecoration.underline)),
-                ),
-              ),
             ],
           ),
         ),
@@ -164,7 +254,12 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _field(String hint, IconData icon, TextEditingController ctrl, {bool obscure = false, TextInputType? keyboardType}) {
+  Widget _field(String hint, IconData icon, TextEditingController ctrl, {
+    bool obscure = false, 
+    TextInputType? keyboardType,
+    bool isPassword = false,
+    VoidCallback? onToggleObscure,
+  }) {
     return Container(
       decoration: BoxDecoration(color: AppTheme.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppTheme.borderGlow)),
       child: TextField(
@@ -176,6 +271,16 @@ class _LoginScreenState extends State<LoginScreen> {
           hintText: hint,
           hintStyle: const TextStyle(color: AppTheme.mutedTextDark),
           prefixIcon: Icon(icon, color: AppTheme.mutedTextDark, size: 20),
+          suffixIcon: isPassword
+              ? IconButton(
+                  icon: Icon(
+                    obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    color: AppTheme.mutedTextDark,
+                    size: 20,
+                  ),
+                  onPressed: onToggleObscure,
+                )
+              : null,
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 16),
         ),

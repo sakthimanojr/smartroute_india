@@ -38,6 +38,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _nameCtrl.text    = user['name']  ?? prefs.getString('userName')  ?? '';
         _emailCtrl.text   = user['email'] ?? prefs.getString('userEmail') ?? '';
         _phoneCtrl.text   = user['phone'] ?? prefs.getString('userPhone') ?? '';
+        _addressCtrl.text = user['address'] ?? prefs.getString('userAddress') ?? '';
         _loading          = false;
       });
     } catch (_) {
@@ -46,6 +47,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _nameCtrl.text  = prefs.getString('userName')  ?? '';
         _emailCtrl.text = prefs.getString('userEmail') ?? '';
         _phoneCtrl.text = prefs.getString('userPhone') ?? '';
+        _addressCtrl.text = prefs.getString('userAddress') ?? '';
         _loading        = false;
       });
     }
@@ -54,6 +56,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<void> _save() async {
     if (_nameCtrl.text.trim().isEmpty) {
       setState(() => _error = 'Name is required');
+      return;
+    }
+    if (_phoneCtrl.text.trim().isEmpty) {
+      setState(() => _error = 'Phone number is required');
       return;
     }
     setState(() { _saving = true; _error = null; });
@@ -67,6 +73,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       await prefs.setString('userName',  _nameCtrl.text.trim());
       await prefs.setString('userEmail', _emailCtrl.text.trim());
       await prefs.setString('userPhone', _phoneCtrl.text.trim());
+      await prefs.setString('userAddress', _addressCtrl.text.trim());
       await prefs.setBool('profile_complete', true);
  
       if (!mounted) return;

@@ -37,3 +37,7 @@ node_modules/
 # Local configurations / secrets
 .env*
 *.local
+
+# Vercel deployment files
+.vercel/
+

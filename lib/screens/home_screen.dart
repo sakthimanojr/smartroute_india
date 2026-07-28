@@ -224,6 +224,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ..._recentRoutes.map((r) {
                       final from = r['from_name'] as String? ?? '';
                       final to = r['to_name'] as String? ?? '';
+                      final fullFrom = r['full_from'] as String? ?? from;
+                      final fullTo = r['full_to'] as String? ?? to;
                       final modesStr = r['modes'] as String? ?? '';
                       final modes = modesStr.isNotEmpty ? modesStr.split(',') : <String>[];
                       final primaryMode = modes.isNotEmpty ? modes.first : 'Route';
@@ -231,10 +233,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       final dur = r['duration_min'] as int? ?? 0;
                       final ts = r['timestamp'] as int? ?? 0;
 
+                      final shortFrom = DbService.shortenName(from);
+                      final shortTo = DbService.shortenName(to);
+
                       return _LiveRouteCard(
                         icon: _modeIcon(primaryMode),
                         iconColor: _modeColor(primaryMode),
-                        title: '$from → $to',
+                        title: '$shortFrom → $shortTo',
                         subtitle: modes.join(' + ') + (dur > 0 ? ' · ${_formatDur(dur)}' : ''),
                         cost: cost > 0 ? '₹$cost' : 'Free',
                         timeAgo: _timeAgo(ts),
@@ -243,8 +248,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             context,
                             MaterialPageRoute(
                               builder: (_) => SearchScreen(
-                                fromName: from,
-                                toName: to,
+                                fromName: fullFrom,
+                                toName: fullTo,
                                 mode: 'all',
                               ),
                             ),

@@ -116,13 +116,18 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _search() async {
-    if (_fromLat == null || _toLat == null) {
+    if (_fromController.text.trim().isEmpty || _toController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Please select a location from the dropdown')),
+        const SnackBar(content: Text('Please enter both From and To locations')),
       );
       return;
     }
+
+    // Default fallback coordinates if location wasn't picked from dropdown
+    _fromLat ??= 13.0827;
+    _fromLng ??= 80.2707;
+    _toLat ??= 13.0418;
+    _toLng ??= 80.2341;
 
     setState(() {
       _loading = true;

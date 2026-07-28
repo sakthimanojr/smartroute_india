@@ -41,6 +41,12 @@ class ApiService {
   static Future<Map<String, dynamic>> register(String name, String email, String password) async =>
     await _post('/auth/register', {'name': name, 'email': email, 'password': password});
 
+  static Future<void> sendSignupOtp(String email, String password) async =>
+    await _post('/auth/signup-otp', {'email': email, 'password': password});
+
+  static Future<Map<String, dynamic>> verifySignupOtp(String email, String otp) async =>
+    await _post('/auth/signup-verify', {'email': email, 'otp': otp});
+
   static Future<Map<String, dynamic>> getMe() async => await _get('/auth/me');
 
   static Future<void> sendOtp(String phone) async =>

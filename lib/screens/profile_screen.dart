@@ -172,6 +172,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(width: 10),
                         _StatBox(value: '₹${_user['total_money_saved'] ?? 0}', label: 'Saved'),
                       ]),
+                      
+                      // Home Address display
+                      if (_user['address'] != null && (_user['address'] as String).isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppTheme.borderGlow),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.home_outlined, color: AppTheme.accentGreen, size: 20),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Home Address', style: TextStyle(color: AppTheme.mutedTextDark, fontSize: 11)),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _user['address'],
+                                      style: const TextStyle(color: AppTheme.softWhite, fontSize: 13, fontWeight: FontWeight.w500),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 24),
                     ]),
                   ),

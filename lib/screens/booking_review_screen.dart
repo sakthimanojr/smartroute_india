@@ -337,7 +337,7 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                 ),
                 ElevatedButton(
                   onPressed: () {
-                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => TicketScreen(from: widget.from, to: widget.to, cost: totalCost)));
+                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => TicketScreen(from: widget.from, to: widget.to, cost: totalCost, selectedRoute: widget.selectedRoute)));
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.accentGreen,
