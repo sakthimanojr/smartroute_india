@@ -3,6 +3,8 @@ import '../theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/db_service.dart';
 import 'search_screen.dart';
+import '../widgets/location_search_field.dart';
+import '../services/location_search_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -14,6 +16,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String _userName = 'Traveller';
   List<Map<String, dynamic>> _recentRoutes = [];
   bool _loadingRecent = true;
+  
+  // Preference states
+  bool _ownVehicle = false;
+  String _priority = 'balanced';
+  int _passengers = 1;
+  String _luggage = 'cabin';
+  String _vibe = 'default';
+
+  final TextEditingController _destinationCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -26,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _destinationCtrl.dispose();
     super.dispose();
   }
 
@@ -106,10 +118,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return '${days}d ago';
   }
 
+  Widget _buildLuggageChip(String val, String label) {
+    final isSel = _luggage == val;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _luggage = val),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isSel ? AppTheme.accentGreen.withOpacity(0.12) : AppTheme.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: isSel ? AppTheme.accentGreen : AppTheme.borderGlow),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSel ? AppTheme.accentGreen : AppTheme.mutedText,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final TextEditingController destinationCtrl = TextEditingController();
-
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: SafeArea(
@@ -127,6 +163,59 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 4),
                   Text(_userName, style: const TextStyle(color: AppTheme.softWhite, fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
                   const SizedBox(height: 20),
+                  
+                  // Transport Mode selector (Own Vehicle vs Public Transit)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => _ownVehicle = false),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: !_ownVehicle ? AppTheme.accentGreen.withOpacity(0.15) : AppTheme.surface,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: !_ownVehicle ? AppTheme.accentGreen : AppTheme.borderGlow),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: const [
+                                Icon(Icons.directions_bus, color: AppTheme.softWhite, size: 16),
+                                SizedBox(width: 8),
+                                Text('Public Transit', style: TextStyle(color: AppTheme.softWhite, fontSize: 13, fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => _ownVehicle = true),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: _ownVehicle ? AppTheme.accentGreen.withOpacity(0.15) : AppTheme.surface,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: _ownVehicle ? AppTheme.accentGreen : AppTheme.borderGlow),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: const [
+                                Icon(Icons.directions_car, color: AppTheme.softWhite, size: 16),
+                                SizedBox(width: 8),
+                                Text('Own Vehicle', style: TextStyle(color: AppTheme.softWhite, fontSize: 13, fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
                   // Search bar
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -139,8 +228,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       const Icon(Icons.search, color: AppTheme.mutedTextDark, size: 18),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: TextField(
-                          controller: destinationCtrl,
+                        child: LocationSearchField(
+                          hint: 'Where do you want to go?',
+                          controller: _destinationCtrl,
                           style: const TextStyle(color: AppTheme.softWhite, fontSize: 14),
                           decoration: const InputDecoration(
                             hintText: 'Where do you want to go?',
@@ -149,6 +239,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             isDense: true,
                             contentPadding: EdgeInsets.symmetric(vertical: 8),
                           ),
+                          textInputAction: TextInputAction.search,
                           onSubmitted: (value) async {
                             if (value.trim().isEmpty) return;
                             double lat = 13.0827;
@@ -156,23 +247,194 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             await Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => SearchScreen(
-                                  fromLat: lat,
-                                  fromLng: lng,
-                                  fromName: 'Current Location',
-                                  toName: value.trim(),
-                                  mode: 'all',
-                                ),
+                                  builder: (_) => SearchScreen(
+                                    fromLat: lat,
+                                    fromLng: lng,
+                                    fromName: 'Current Location',
+                                    toName: value.trim(),
+                                    toLat: 13.0418, // default fallback
+                                    toLng: 80.2341, // default fallback
+                                    mode: 'all',
+                                    ownVehicle: _ownVehicle,
+                                    priority: _priority,
+                                    passengers: _passengers,
+                                    luggage: _luggage,
+                                    vibe: _vibe,
+                                  ),
                               ),
                             );
+                            _destinationCtrl.clear();
                             // Reload after search
                             _loadRecentRoutes();
                           },
-                          textInputAction: TextInputAction.search,
+                          onLocationSelected: (LocationResult result) async {
+                            double lat = 13.0827;
+                            double lng = 80.2707;
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => SearchScreen(
+                                    fromLat: lat,
+                                    fromLng: lng,
+                                    fromName: 'Current Location',
+                                    toName: result.displayName,
+                                    toLat: result.lat,
+                                    toLng: result.lng,
+                                    mode: 'all',
+                                    ownVehicle: _ownVehicle,
+                                    priority: _priority,
+                                    passengers: _passengers,
+                                    luggage: _luggage,
+                                    vibe: _vibe,
+                                  ),
+                              ),
+                            );
+                            _destinationCtrl.clear();
+                            _loadRecentRoutes();
+                          },
                         ),
                       ),
                     ]),
                   ),
+                  
+                  // Expandable preferences panel if Public Transit is selected
+                  if (!_ownVehicle) ...[
+                    Container(
+                      margin: const EdgeInsets.only(top: 14),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppTheme.borderGlow),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.tune, color: AppTheme.accentGreen, size: 16),
+                              const SizedBox(width: 8),
+                              const Text('Transit Preferences & Passengers', style: TextStyle(color: AppTheme.softWhite, fontSize: 13, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          // Row for Passengers, Priority and Vibe
+                          Row(
+                            children: [
+                              // Passengers counter
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('PASSENGERS', style: TextStyle(color: AppTheme.mutedTextDark, fontSize: 9, fontWeight: FontWeight.bold)),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        GestureDetector(
+                                          onTap: _passengers > 1 ? () => setState(() => _passengers--) : null,
+                                          child: Container(
+                                            padding: const EdgeInsets.all(4),
+                                            decoration: const BoxDecoration(color: AppTheme.borderGlow, shape: BoxShape.circle),
+                                            child: const Icon(Icons.remove, size: 14, color: AppTheme.softWhite),
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                                          child: Text('$_passengers', style: const TextStyle(color: AppTheme.softWhite, fontSize: 13, fontWeight: FontWeight.bold)),
+                                        ),
+                                        GestureDetector(
+                                          onTap: _passengers < 10 ? () => setState(() => _passengers++) : null,
+                                          child: Container(
+                                            padding: const EdgeInsets.all(4),
+                                            decoration: const BoxDecoration(color: AppTheme.borderGlow, shape: BoxShape.circle),
+                                            child: const Icon(Icons.add, size: 14, color: AppTheme.softWhite),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // Priority selector
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('PRIORITY', style: TextStyle(color: AppTheme.mutedTextDark, fontSize: 9, fontWeight: FontWeight.bold)),
+                                    const SizedBox(height: 4),
+                                    DropdownButton<String>(
+                                      value: _priority,
+                                      dropdownColor: AppTheme.surface,
+                                      underline: const SizedBox(),
+                                      isDense: true,
+                                      style: const TextStyle(color: AppTheme.softWhite, fontSize: 12, fontWeight: FontWeight.bold),
+                                      items: const [
+                                        DropdownMenuItem(value: 'balanced', child: Text('⚖️ Balanced')),
+                                        DropdownMenuItem(value: 'fastest', child: Text('⚡ Fastest')),
+                                        DropdownMenuItem(value: 'cheapest', child: Text('💰 Cheapest')),
+                                        DropdownMenuItem(value: 'comfortable', child: Text('🛋️ Comfort')),
+                                      ],
+                                      onChanged: (val) {
+                                        if (val != null) setState(() => _priority = val);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              // Vibe selector
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('ROUTING VIBE', style: TextStyle(color: AppTheme.mutedTextDark, fontSize: 9, fontWeight: FontWeight.bold)),
+                                    const SizedBox(height: 4),
+                                    DropdownButton<String>(
+                                      value: _vibe,
+                                      dropdownColor: AppTheme.surface,
+                                      underline: const SizedBox(),
+                                      isDense: true,
+                                      style: const TextStyle(color: AppTheme.softWhite, fontSize: 12, fontWeight: FontWeight.bold),
+                                      items: const [
+                                        DropdownMenuItem(value: 'default', child: Text('⚖️ Balanced')),
+                                        DropdownMenuItem(value: 'scenic', child: Text('🍃 Scenic')),
+                                        DropdownMenuItem(value: 'avoid_traffic_signals', child: Text('🚦 Avoid Lights')),
+                                        DropdownMenuItem(value: 'quiet', child: Text('🤫 Quiet')),
+                                      ],
+                                      onChanged: (val) {
+                                        if (val != null) setState(() => _vibe = val);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          const Divider(color: AppTheme.borderGlow, height: 1),
+                          const SizedBox(height: 12),
+                          // Luggage selector
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('LUGGAGE SIZE', style: TextStyle(color: AppTheme.mutedTextDark, fontSize: 9, fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  _buildLuggageChip('cabin', '💼 Cabin (7kg)'),
+                                  const SizedBox(width: 8),
+                                  _buildLuggageChip('checked', '🧳 Checked (15kg)'),
+                                  const SizedBox(width: 8),
+                                  _buildLuggageChip('heavy', '🎒 Heavy Bag'),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ]),
               ),
 
@@ -251,6 +513,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 fromName: fullFrom,
                                 toName: fullTo,
                                 mode: 'all',
+                                vibe: _vibe,
                               ),
                             ),
                           );

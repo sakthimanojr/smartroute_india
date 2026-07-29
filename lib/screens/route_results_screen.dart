@@ -30,6 +30,255 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   String _selectedTab = 'Best Overall';
   final List<String> _tabs = ['Best Overall', 'Cheapest', 'Fastest'];
 
+  void _showFlyVsRailDialog(
+      BuildContext context,
+      dynamic flightRoute,
+      dynamic trainRoute,
+      int priceDiff,
+      String co2Savings,
+      int flightCost,
+      int trainCost,
+      int flightTime,
+      int trainTime,
+      double flightCo2,
+      double trainCo2) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+        contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        title: Row(
+          children: const [
+            Icon(Icons.eco, color: Colors.greenAccent, size: 24),
+            SizedBox(width: 8),
+            Text('Fly vs. Rail Optimizer', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'For intermediate distances like this, taking a high-speed Vande Bharat train is often identical in door-to-door time, much cheaper, and significantly greener.',
+              style: TextStyle(color: AppTheme.mutedText, fontSize: 13, height: 1.4),
+            ),
+            const SizedBox(height: 20),
+            
+            // Time Comparison
+            _buildDialogCompareRow('Door-to-Door Time', '${flightTime ~/ 60}h ${flightTime % 60}m', '${trainTime ~/ 60}h ${trainTime % 60}m', 0.9, 0.9, Colors.blueAccent),
+            const SizedBox(height: 16),
+            
+            // Cost Comparison
+            _buildDialogCompareRow('Total Cost', '₹$flightCost', '₹$trainCost', 1.0, (trainCost / flightCost).clamp(0.1, 1.0), Colors.orangeAccent),
+            const SizedBox(height: 16),
+            
+            // Carbon Comparison
+            _buildDialogCompareRow('Carbon Footprint', '${flightCo2}kg', '${trainCo2}kg', 1.0, (trainCo2 / flightCo2).clamp(0.1, 1.0), Colors.greenAccent),
+            
+            const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.greenAccent.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.greenAccent.withOpacity(0.2)),
+              ),
+              child: Text(
+                'Recommendation: Take the Vande Bharat Train! You save ₹$priceDiff and prevent $co2Savings kg of carbon emissions.',
+                style: const TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close', style: TextStyle(color: AppTheme.softWhite)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              setState(() {
+                _selectedTab = 'Best Overall';
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Recommended Train routes highlighted!'),
+                  backgroundColor: AppTheme.accentGreen,
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentGreen,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text('Choose Eco Train', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDialogCompareRow(String label, String flightVal, String trainVal, double flightPct, double trainPct, Color color) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(color: AppTheme.softWhite, fontSize: 13, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Flight ✈️', style: TextStyle(color: AppTheme.mutedTextDark, fontSize: 11)),
+                      Text(flightVal, style: const TextStyle(color: AppTheme.softWhite, fontSize: 11, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: flightPct,
+                      minHeight: 6,
+                      backgroundColor: AppTheme.borderGlow,
+                      valueColor: const AlwaysStoppedAnimation(Colors.redAccent),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 24),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Train 🚂', style: TextStyle(color: AppTheme.mutedTextDark, fontSize: 11)),
+                      Text(trainVal, style: const TextStyle(color: AppTheme.softWhite, fontSize: 11, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: trainPct,
+                      minHeight: 6,
+                      backgroundColor: AppTheme.borderGlow,
+                      valueColor: AlwaysStoppedAnimation(color),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFlyVsRailBanner() {
+    // Check if both Flight and Train exist in results
+    final flightRoute = widget.results.firstWhere(
+      (r) => (r['modes_used'] as List?)?.contains('Flight') == true || r['primary_mode'] == 'Flight',
+      orElse: () => null,
+    );
+    final trainRoute = widget.results.firstWhere(
+      (r) => (r['modes_used'] as List?)?.contains('Train') == true || r['primary_mode'] == 'Train',
+      orElse: () => null,
+    );
+
+    if (flightRoute == null || trainRoute == null) return const SizedBox();
+
+    final flightCost = ((flightRoute['total_cost'] ?? flightRoute['cost'] ?? 0) as num).toInt();
+    final trainCost = ((trainRoute['total_cost'] ?? trainRoute['cost'] ?? 0) as num).toInt();
+    final flightTime = ((flightRoute['total_time'] ?? flightRoute['duration_min'] ?? 0) as num).toInt();
+    final trainTime = ((trainRoute['total_time'] ?? trainRoute['duration_min'] ?? 0) as num).toInt();
+    
+    final flightCo2 = (flightRoute['carbon_co2_kg'] as num?)?.toDouble() ?? 85.0;
+    final trainCo2 = (trainRoute['carbon_co2_kg'] as num?)?.toDouble() ?? 8.5;
+
+    final priceDiff = flightCost - trainCost;
+    final co2Savings = (flightCo2 - trainCo2).toStringAsFixed(1);
+
+    if (priceDiff <= 0) return const SizedBox(); // flight is somehow cheaper
+
+    return GestureDetector(
+      onTap: () => _showFlyVsRailDialog(context, flightRoute, trainRoute, priceDiff, co2Savings, flightCost, trainCost, flightTime, trainTime, flightCo2, trainCo2),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF1B3D2F), Color(0xFF0F201B)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.greenAccent.withOpacity(0.3)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: const [
+                Icon(Icons.eco_outlined, color: Colors.greenAccent, size: 18),
+                SizedBox(width: 8),
+                Text(
+                  'FLY VS. RAIL OPTIMIZER (TAP TO COMPARE)',
+                  style: TextStyle(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Save ₹$priceDiff and reduce CO₂ by $co2Savings kg by selecting Train instead of Flight!',
+              style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.4, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildCompareStat('Flight ✈️', '₹$flightCost', '${flightTime ~/ 60}h ${flightTime % 60}m', '$flightCo2 kg CO₂', Colors.redAccent.withOpacity(0.1)),
+                const Icon(Icons.compare_arrows, color: AppTheme.mutedTextDark, size: 16),
+                _buildCompareStat('Train 🚂', '₹$trainCost', '${trainTime ~/ 60}h ${trainTime % 60}m', '$trainCo2 kg CO₂', Colors.greenAccent.withOpacity(0.1)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompareStat(String label, String cost, String time, String co2, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withOpacity(0.05)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 2),
+          Text('$cost · $time', style: const TextStyle(color: AppTheme.mutedText, fontSize: 10)),
+          Text(co2, style: const TextStyle(color: AppTheme.softWhite, fontSize: 10, fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -45,7 +294,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('${widget.from} → ${widget.to}', style: const TextStyle(color: AppTheme.softWhite, fontSize: 16, fontWeight: FontWeight.bold)),
-            Text('${widget.date} • ${widget.passengers} Passenger', style: const TextStyle(color: AppTheme.mutedText, fontSize: 12)),
+            Text('${widget.date} • ${widget.passengers} Passenger${widget.passengers > 1 ? 's' : ''}', style: const TextStyle(color: AppTheme.mutedText, fontSize: 12)),
           ],
         ),
         actions: [
@@ -91,6 +340,8 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
               ),
             ),
           ),
+          
+          _buildFlyVsRailBanner(),
           
           Expanded(
             child: widget.results.isEmpty
@@ -145,6 +396,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                                   from: widget.from,
                                   to: widget.to,
                                   selectedRoute: route,
+                                  passengers: widget.passengers,
                                 ),
                               ));
                             },
@@ -166,7 +418,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton(
-                    onPressed: () {},
+                    onPressed: () => Navigator.pop(context),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: AppTheme.accentGreen),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -383,9 +635,16 @@ class _RouteResultCardState extends State<_RouteResultCard> {
     final bool isFastest = badge == 'fastest' || route['fastest'] == true;
     final bool isCheap = badge == 'cheapest' || route['cheapest'] == true;
     final bool isComfortable = badge == 'comfortable';
+    final bool isJunctionSplit = route['junction_split'] == true;
 
-    String badgeLabel = isBest ? 'Best Overall' : isFastest ? 'Fastest' : isCheap ? 'Cheapest' : isComfortable ? 'Most Comfortable' : '';
-    Color badgeColor = isBest ? AppTheme.accentGreen 
+    String badgeLabel = isJunctionSplit ? 'Alternative Junction Split (Seats Guaranteed)'
+                     : isBest ? 'Best Overall' 
+                     : isFastest ? 'Fastest' 
+                     : isCheap ? 'Cheapest' 
+                     : isComfortable ? 'Most Comfortable' 
+                     : '';
+    Color badgeColor = isJunctionSplit ? Colors.blueAccent
+                     : isBest ? AppTheme.accentGreen 
                      : isFastest ? Colors.blue 
                      : isCheap ? Colors.orange 
                      : isComfortable ? const Color(0xFF8B5CF6) 
@@ -448,6 +707,41 @@ class _RouteResultCardState extends State<_RouteResultCard> {
               
               // Timeline logic
               _buildTimeline(route),
+
+              // Carbon and Luggage info
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.eco_outlined, color: Colors.greenAccent, size: 14),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${route['carbon_co2_kg'] ?? 0.0} kg CO₂',
+                        style: const TextStyle(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                  if (route['luggage_warning'] != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: (route['luggage_optimized'] == true ? Colors.green : Colors.redAccent).withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: (route['luggage_optimized'] == true ? Colors.greenAccent : Colors.redAccent).withOpacity(0.2)),
+                      ),
+                      child: Text(
+                        route['luggage_warning'] as String,
+                        style: TextStyle(
+                          color: route['luggage_optimized'] == true ? Colors.greenAccent : Colors.redAccent, 
+                          fontSize: 10, 
+                          fontWeight: FontWeight.bold
+                        ),
+                      ),
+                    ),
+                ],
+              ),
 
               // Expand/collapse for score breakdown
               if (scoreBreakdown != null) ...[

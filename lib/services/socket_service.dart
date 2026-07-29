@@ -4,7 +4,12 @@ import 'api_config.dart';
 
 class SocketService {
   static IO.Socket? _socket;
-  static const String serverUrl = ApiConfig.baseUrl;
+  static String get serverUrl => ApiConfig.baseUrl;
+
+  static IO.Socket get socket {
+    if (_socket == null) init();
+    return _socket!;
+  }
 
   static void init() {
     if (_socket != null) return;

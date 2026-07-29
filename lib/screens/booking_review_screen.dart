@@ -2,20 +2,44 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
 import 'ticket_screen.dart';
+import 'review_pay_screen.dart';
 
 class BookingReviewScreen extends StatefulWidget {
   final dynamic selectedRoute;
   final String from;
   final String to;
+  final int passengers;
 
-  const BookingReviewScreen({super.key, required this.selectedRoute, required this.from, required this.to});
+  const BookingReviewScreen({
+    super.key,
+    required this.selectedRoute,
+    required this.from,
+    required this.to,
+    required this.passengers,
+  });
 
   @override
   State<BookingReviewScreen> createState() => _BookingReviewScreenState();
 }
 
 class _BookingReviewScreenState extends State<BookingReviewScreen> {
-  final Map<int, String> _selectedSeats = {};
+  final Map<int, Set<String>> _selectedSeatsPerLeg = {};
+  late List<TextEditingController> _nameControllers;
+  late List<TextEditingController> _ageControllers;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameControllers = List.generate(widget.passengers, (_) => TextEditingController());
+    _ageControllers = List.generate(widget.passengers, (_) => TextEditingController());
+  }
+
+  @override
+  void dispose() {
+    for (var c in _nameControllers) c.dispose();
+    for (var c in _ageControllers) c.dispose();
+    super.dispose();
+  }
 
   // ── Booking App Configs ──────────────────────────────────────────────────────
 
@@ -144,6 +168,44 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
         ];
       default:
         return [];
+    }
+  }
+
+  List<String> _getSeatNames(String mode) {
+    switch (mode) {
+      case 'Train':
+        return [
+          '1 LB', '2 MB', '3 UB', '4 SL', '5 SU',
+          '6 LB', '7 MB', '8 UB', '9 SL', '10 SU',
+          '11 LB', '12 UB'
+        ];
+      case 'Bus':
+        return [
+          '1W', '1A', '2A', '2W',
+          '3W', '3A', '4A', '4W',
+          '5W', '5A', '6A', '6W'
+        ];
+      case 'Flight':
+        return [
+          '12A', '12B', '12C', '12D', '12E', '12F',
+          '13A', '13B', '13C', '13D', '13E', '13F'
+        ];
+      case 'Cab':
+        return [
+          'Front', 'Back L', 'Back M', 'Back R'
+        ];
+      case 'Metro':
+        return [
+          'C1-01', 'C1-02', 'C1-03', 'C1-04',
+          'C2-01', 'C2-02', 'C2-03', 'C2-04',
+          'C3-01', 'C3-02', 'C3-03', 'C3-04'
+        ];
+      default:
+        return [
+          '1A', '1B', '1C', '1D',
+          '2A', '2B', '2C', '2D',
+          '3A', '3B', '3C', '3D'
+        ];
     }
   }
 
@@ -288,6 +350,85 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
     );
   }
 
+  Widget _buildPassengerDetailsSection() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderGlow),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.people_outline, color: AppTheme.accentGreen, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'Passenger Details (${widget.passengers})',
+                style: const TextStyle(color: AppTheme.softWhite, fontSize: 15, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Divider(color: AppTheme.borderGlow, height: 1),
+          const SizedBox(height: 14),
+          ...List.generate(widget.passengers, (i) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('PASSENGER ${i + 1}', style: const TextStyle(color: AppTheme.mutedTextDark, fontSize: 10, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: TextField(
+                          controller: _nameControllers[i],
+                          style: const TextStyle(color: AppTheme.softWhite, fontSize: 13),
+                          decoration: InputDecoration(
+                            hintText: 'Full Name',
+                            hintStyle: const TextStyle(color: AppTheme.mutedTextDark, fontSize: 13),
+                            filled: true,
+                            fillColor: AppTheme.background,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 1,
+                        child: TextField(
+                          controller: _ageControllers[i],
+                          keyboardType: TextInputType.number,
+                          style: const TextStyle(color: AppTheme.softWhite, fontSize: 13),
+                          decoration: InputDecoration(
+                            hintText: 'Age',
+                            hintStyle: const TextStyle(color: AppTheme.mutedTextDark, fontSize: 13),
+                            filled: true,
+                            fillColor: AppTheme.background,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   // ── Build ────────────────────────────────────────────────────────────────────
 
   @override
@@ -309,13 +450,15 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
       body: Column(
         children: [
           Expanded(
-            child: ListView.builder(
+            child: ListView(
               padding: const EdgeInsets.all(16),
-              itemCount: legs.length,
-              itemBuilder: (context, index) {
-                final leg = legs[index];
-                return _buildLegSection(context, leg, index);
-              },
+              children: [
+                _buildPassengerDetailsSection(),
+                const SizedBox(height: 16),
+                ...legs.asMap().entries.map((entry) {
+                  return _buildLegSection(context, entry.value, entry.key);
+                }).toList(),
+              ],
             ),
           ),
           // Master Pay All Footer
@@ -337,7 +480,28 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
                 ),
                 ElevatedButton(
                   onPressed: () {
-                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => TicketScreen(from: widget.from, to: widget.to, cost: totalCost, selectedRoute: widget.selectedRoute)));
+                    for (int i = 0; i < widget.passengers; i++) {
+                      if (_nameControllers[i].text.trim().isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Please enter name for Passenger ${i + 1}')),
+                        );
+                        return;
+                      }
+                    }
+                    Navigator.pushReplacement(
+                      context, 
+                      MaterialPageRoute(
+                        builder: (_) => ReviewPayScreen(
+                          cost: totalCost, 
+                          from: widget.from, 
+                          to: widget.to, 
+                          selectedRoute: widget.selectedRoute,
+                          passengers: widget.passengers,
+                          passengerNames: _nameControllers.map((c) => c.text.trim()).toList(),
+                          selectedSeatsPerLeg: _selectedSeatsPerLeg,
+                        )
+                      )
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.accentGreen,
@@ -440,20 +604,55 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
           const SizedBox(height: 12),
 
           if (isBookable && bookingApps.isNotEmpty) ...[
-            const Text('Select Class / Seat', style: TextStyle(color: AppTheme.mutedText, fontSize: 12)),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _buildSeatSelector(index, 'Standard', color),
-                  const SizedBox(width: 8),
-                  _buildSeatSelector(index, 'Premium', color),
-                  const SizedBox(width: 8),
-                  _buildSeatSelector(index, 'First Class', color),
-                ],
-              ),
-            ),
+            Text('Select Seats (${_selectedSeatsPerLeg[index]?.length ?? 0}/${widget.passengers})', style: const TextStyle(color: AppTheme.mutedText, fontSize: 12)),
+            const SizedBox(height: 10),
+            (() {
+              final seatNames = _getSeatNames(mode);
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: List.generate(seatNames.length, (seatIdx) {
+                  final seatName = seatNames[seatIdx];
+                  final isSelected = _selectedSeatsPerLeg[index]?.contains(seatName) ?? false;
+                  return GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _selectedSeatsPerLeg.putIfAbsent(index, () => {});
+                        final currentSel = _selectedSeatsPerLeg[index]!;
+                        if (isSelected) {
+                          currentSel.remove(seatName);
+                        } else {
+                          if (currentSel.length < widget.passengers) {
+                            currentSel.add(seatName);
+                          } else {
+                            currentSel.remove(currentSel.first);
+                            currentSel.add(seatName);
+                          }
+                        }
+                      });
+                    },
+                    child: Container(
+                      width: (mode == 'Cab' || mode == 'Metro') ? 64 : 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isSelected ? color.withOpacity(0.18) : AppTheme.background,
+                        border: Border.all(color: isSelected ? color : AppTheme.borderGlow),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        seatName,
+                        style: TextStyle(
+                          color: isSelected ? color : AppTheme.softWhite,
+                          fontSize: (mode == 'Cab' || mode == 'Metro') ? 10 : 11,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              );
+            }()),
             const SizedBox(height: 16),
           ] else if (!isBookable) ...[
             Container(
@@ -486,30 +685,6 @@ class _BookingReviewScreenState extends State<BookingReviewScreen> {
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSeatSelector(int legIndex, String className, Color color) {
-    bool isSelected = _selectedSeats[legIndex] == className;
-    if (_selectedSeats[legIndex] == null && className == 'Standard') {
-      isSelected = true;
-    }
-
-    return GestureDetector(
-      onTap: () => setState(() => _selectedSeats[legIndex] = className),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? color.withValues(alpha: 0.2) : Colors.transparent,
-          border: Border.all(color: isSelected ? color : AppTheme.borderGlow),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(className, style: TextStyle(
-          color: isSelected ? color : AppTheme.mutedText,
-          fontSize: 12,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        )),
       ),
     );
   }

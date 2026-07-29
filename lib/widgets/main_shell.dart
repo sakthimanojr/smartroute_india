@@ -4,6 +4,7 @@ import '../screens/home_screen.dart';
 import '../screens/search_screen.dart';
 import '../screens/tickets_screen.dart';
 import '../screens/profile_screen.dart';
+import '../screens/group_sync_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../screens/login_screen.dart';
 
@@ -20,6 +21,7 @@ class _MainShellState extends State<MainShell> {
     HomeScreen(),
     SearchScreen(),
     TicketsScreen(),
+    GroupSyncScreen(),
     ProfileScreen(),
   ];
 
@@ -72,6 +74,7 @@ class _MainShellState extends State<MainShell> {
           NavigationDestination(icon: Icon(Icons.home_outlined, color: AppTheme.mutedText), selectedIcon: Icon(Icons.home, color: AppTheme.accentGreen), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.search_outlined, color: AppTheme.mutedText), selectedIcon: Icon(Icons.search, color: AppTheme.accentGreen), label: 'Search'),
           NavigationDestination(icon: Icon(Icons.confirmation_num_outlined, color: AppTheme.mutedText), selectedIcon: Icon(Icons.confirmation_num, color: AppTheme.accentGreen), label: 'Tickets'),
+          NavigationDestination(icon: Icon(Icons.group_outlined, color: AppTheme.mutedText), selectedIcon: Icon(Icons.group, color: AppTheme.accentGreen), label: 'Group Sync'),
           NavigationDestination(icon: Icon(Icons.person_outline, color: AppTheme.mutedText), selectedIcon: Icon(Icons.person, color: AppTheme.accentGreen), label: 'Profile'),
         ],
       ),

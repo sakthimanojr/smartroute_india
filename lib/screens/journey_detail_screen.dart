@@ -7,12 +7,14 @@ class JourneyDetailScreen extends StatefulWidget {
   final String from;
   final String to;
   final dynamic selectedRoute;
+  final int passengers;
 
   const JourneyDetailScreen({
     super.key,
     required this.from,
     required this.to,
     required this.selectedRoute,
+    required this.passengers,
   });
 
   @override
@@ -101,6 +103,56 @@ class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
                               ),
                           ],
                         ),
+                        if (selectedRoute['junction_split'] == true) ...[
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(color: Colors.blueAccent.withOpacity(0.15), borderRadius: BorderRadius.circular(4)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.alt_route, color: Colors.blueAccent, size: 12),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Alternative Junction Split at ${selectedRoute['junction_name'] ?? 'Hub'}',
+                                  style: const TextStyle(color: Colors.blueAccent, fontSize: 10, fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        if (selectedRoute['luggage_warning'] != null) ...[
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: (selectedRoute['luggage_optimized'] == true ? Colors.green : Colors.redAccent).withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  selectedRoute['luggage_optimized'] == true ? Icons.backpack_outlined : Icons.warning_amber_rounded,
+                                  color: selectedRoute['luggage_optimized'] == true ? Colors.greenAccent : Colors.redAccent,
+                                  size: 12,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    selectedRoute['luggage_warning'] as String,
+                                    style: TextStyle(
+                                      color: selectedRoute['luggage_optimized'] == true ? Colors.greenAccent : Colors.redAccent,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -147,49 +199,80 @@ class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => LiveTrackingScreen(from: widget.from, to: widget.to),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.navigation_outlined, color: AppTheme.accentGreen, size: 18),
-                        label: const Text('Start Journey', style: TextStyle(color: AppTheme.accentGreen, fontWeight: FontWeight.bold, fontSize: 14)),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: AppTheme.accentGreen),
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => BookingReviewScreen(
-                                selectedRoute: selectedRoute,
-                                from: widget.from,
-                                to: widget.to,
+                    if (selectedRoute['legs'] != null && selectedRoute['legs'].isNotEmpty && selectedRoute['legs'].first['operator'] == 'Own Vehicle (Drive)')
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => LiveTrackingScreen(
+                                  from: widget.from,
+                                  to: widget.to,
+                                  selectedRoute: selectedRoute,
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.accentGreen,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            );
+                          },
+                          icon: const Icon(Icons.navigation_outlined, color: Colors.white, size: 18),
+                          label: const Text('Start GPS Navigation', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.accentGreen,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
                         ),
-                        child: const Text('View Seats & Continue', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      )
+                    else ...[
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => LiveTrackingScreen(
+                                  from: widget.from,
+                                  to: widget.to,
+                                  selectedRoute: selectedRoute,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.navigation_outlined, color: AppTheme.accentGreen, size: 18),
+                          label: const Text('Start Journey', style: TextStyle(color: AppTheme.accentGreen, fontWeight: FontWeight.bold, fontSize: 14)),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: AppTheme.accentGreen),
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => BookingReviewScreen(
+                                  selectedRoute: selectedRoute,
+                                  from: widget.from,
+                                  to: widget.to,
+                                  passengers: widget.passengers,
+                                ),
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.accentGreen,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const Text('View Seats & Continue', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -210,7 +293,6 @@ class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
       final leg = legs[i];
       final mode = leg['mode'] ?? 'Unknown';
       final isWalk = mode == 'Walk';
-      final isTransit = mode == 'Train' || mode == 'Bus' || mode == 'Metro' || mode == 'Flight';
 
       String startTime = leg['departure'] ?? leg['time'] ?? '';
       String endTime = leg['arrival'] ?? '';
@@ -483,6 +565,97 @@ class _JourneyDetailScreenState extends State<JourneyDetailScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  // Train Waitlist Probability
+                  if (mode == 'Train' && leg['seat_status'] != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: (leg['waitlist_prob'] ?? 100) >= 80 
+                          ? Colors.green.withOpacity(0.12)
+                          : Colors.orange.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.airline_seat_recline_normal, 
+                            color: (leg['waitlist_prob'] ?? 100) >= 80 ? Colors.greenAccent : Colors.orangeAccent, 
+                            size: 12
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            leg['waitlist_prob'] != null 
+                              ? 'Waitlist status: ${leg['seat_status']} (Confirm Prob: ${leg['waitlist_prob']}% 🔥)'
+                              : 'Seat Availability: ${leg['seat_status']}',
+                            style: TextStyle(
+                              color: (leg['waitlist_prob'] ?? 100) >= 80 ? Colors.greenAccent : Colors.orangeAccent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  // Flight DigiYatra / Queue buffer
+                  if (mode == 'Flight' && leg['digiyatra_enabled'] == true) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentGreen.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppTheme.accentGreen.withOpacity(0.2)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: const [
+                              Icon(Icons.qr_code_scanner, color: AppTheme.accentGreen, size: 12),
+                              SizedBox(width: 4),
+                              Text(
+                                'DigiYatra Enabled Route',
+                                style: TextStyle(color: AppTheme.accentGreen, fontSize: 11, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Estimated Terminal Queues: Check-in: ${leg['checkin_wait_mins'] ?? 10}m · Security: ${leg['security_wait_mins'] ?? 8}m',
+                            style: const TextStyle(color: AppTheme.softWhite, fontSize: 10),
+                          ),
+                          if (leg['congestion_warning'] != null) ...[
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: Colors.orangeAccent.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: Colors.orangeAccent.withOpacity(0.2)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 12),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      leg['congestion_warning'] as String,
+                                      style: const TextStyle(color: Colors.orangeAccent, fontSize: 9, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

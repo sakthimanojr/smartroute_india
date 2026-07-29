@@ -14,14 +14,29 @@ class SearchScreen extends StatefulWidget {
   final double? fromLng;
   final String? fromName;
   final String? toName;
+  final double? toLat;
+  final double? toLng;
   final String? mode;
+  final bool ownVehicle;
+  final String priority;
+  final int passengers;
+  final String luggage;
+  final String vibe;
+  
   const SearchScreen({
     Key? key,
     this.fromLat,
     this.fromLng,
     this.fromName,
     this.toName,
+    this.toLat,
+    this.toLng,
     this.mode,
+    this.ownVehicle = false,
+    this.priority = 'balanced',
+    this.passengers = 1,
+    this.luggage = 'cabin',
+    this.vibe = 'default',
   }) : super(key: key);
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -65,6 +80,14 @@ class _SearchScreenState extends State<SearchScreen> {
       _fromLng = widget.fromLng;
       _fromController.text = widget.fromName ?? 'Current Location';
       _toController.text = widget.toName!;
+      _toLat = widget.toLat;
+      _toLng = widget.toLng;
+
+      if (_toLat != null && _toLng != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _search();
+        });
+      }
     }
   }
 
@@ -144,6 +167,11 @@ class _SearchScreenState extends State<SearchScreen> {
         toLng: _toLng!,
         toName: _toController.text,
         departureTime: _selectedTime == 'Anytime' ? null : _parseTo24h(_selectedTime),
+        ownVehicle: widget.ownVehicle,
+        priority: widget.priority,
+        passengers: widget.passengers,
+        luggage: widget.luggage,
+        vibe: widget.vibe,
       );
 
       setState(() {
@@ -179,7 +207,24 @@ class _SearchScreenState extends State<SearchScreen> {
             durationMin: dur,
           );
         } catch (_) {}
-        _showResultsBottomSheet();
+        if (widget.ownVehicle) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => RouteResultsScreen(
+                from: _fromController.text,
+                to: _toController.text,
+                date: _selectedDate.split(',').first,
+                passengers: widget.passengers,
+                results: _results,
+                tips: _tips,
+                hubs: _hubs,
+              ),
+            ),
+          );
+        } else {
+          _showResultsBottomSheet();
+        }
       } else if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('No routes found')));
@@ -515,13 +560,10 @@ class _SearchScreenState extends State<SearchScreen> {
                             PolylineLayer(
                               polylines: [
                                 Polyline(
-                                  points: [
-                                    LatLng(_fromLat!, _fromLng!),
-                                    LatLng(_toLat!, _toLng!),
-                                  ],
+                                  points: _getSelectedRoutePoints(),
                                   color: AppTheme.accentGreen,
                                   strokeWidth: 4,
-                                  isDotted: true,
+                                  isDotted: _selectedPlan == null,
                                 ),
                               ],
                             ),
@@ -592,7 +634,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                                   date: _selectedDate
                                                       .split(',')
                                                       .first,
-                                                  passengers: 1,
+                                                  passengers: widget.passengers,
                                                   results: _results,
                                                   tips: _tips,
                                                   hubs: _hubs,
@@ -740,6 +782,21 @@ class _SearchScreenState extends State<SearchScreen> {
                                             color: AppTheme.softWhite,
                                             fontSize: 14,
                                             fontWeight: FontWeight.bold)),
+                                    if (plan['scenic_score'] != null || plan['quiet_score'] != null || plan['traffic_signals_count'] != null) ...[
+                                      const SizedBox(height: 6),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          if (plan['scenic_score'] != null)
+                                            _buildVibeIndicator('🍃 Scenic: ${plan['scenic_score']}/10', const Color(0xFF4CAF50)),
+                                          if (plan['quiet_score'] != null)
+                                            _buildVibeIndicator('🤫 Quiet: ${plan['quiet_score']}/10', const Color(0xFF2196F3)),
+                                          if (plan['traffic_signals_count'] != null)
+                                            _buildVibeIndicator('🚦 Signals: ${plan['traffic_signals_count']}', const Color(0xFFFF9800)),
+                                        ],
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -773,7 +830,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                           from: _fromController.text,
                                           to: _toController.text,
                                           date: _selectedDate.split(',').first,
-                                          passengers: 1,
+                                          passengers: widget.passengers,
                                           results: _results,
                                           tips: _tips,
                                           hubs: _hubs,
@@ -844,5 +901,57 @@ class _SearchScreenState extends State<SearchScreen> {
     } catch (_) {
       return null;
     }
+  }
+
+  List<LatLng> _getSelectedRoutePoints() {
+    final points = <LatLng>[];
+    if (_selectedPlan == null || _selectedPlan['legs'] == null) {
+      if (_fromLat != null && _fromLng != null && _toLat != null && _toLng != null) {
+        return [LatLng(_fromLat!, _fromLng!), LatLng(_toLat!, _toLng!)];
+      }
+      return [];
+    }
+
+    final legs = _selectedPlan['legs'] as List;
+    for (var leg in legs) {
+      final streetPoints = leg['street_points'] as List?;
+      if (streetPoints != null && streetPoints.isNotEmpty) {
+        for (var p in streetPoints) {
+          points.add(LatLng(
+            (p['lat'] as num).toDouble(),
+            (p['lng'] as num).toDouble(),
+          ));
+        }
+      } else {
+        final from = leg['from_coords'];
+        final to = leg['to_coords'];
+        if (from != null && from['lat'] != null && from['lng'] != null) {
+          points.add(LatLng((from['lat'] as num).toDouble(), (from['lng'] as num).toDouble()));
+        }
+        if (to != null && to['lat'] != null && to['lng'] != null) {
+          points.add(LatLng((to['lat'] as num).toDouble(), (to['lng'] as num).toDouble()));
+        }
+      }
+    }
+    return points;
+  }
+
+  Widget _buildVibeIndicator(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color.withOpacity(0.3), width: 0.5),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontSize: 9,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 }

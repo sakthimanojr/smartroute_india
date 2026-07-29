@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../theme/app_theme.dart';
+import '../services/socket_service.dart';
 
 class LiveTrackingScreen extends StatefulWidget {
   final String from;
@@ -35,20 +36,99 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   String _nextStopText = "Starting soon...";
   String _activeLegName = "Preparing journey...";
   IconData _activeLegIcon = Icons.directions_run;
-  Color _activeLegColor = AppTheme.accentGreen;
+  Color _activeLegColor = Colors.grey;
   String _platformOrBay = "";
+  bool _connectionShieldActive = false;
+  String _shieldMessage = "";
 
   @override
   void initState() {
     super.initState();
     _setupRoute();
     _startSimulation();
+    _connectWebSocket();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    SocketService.stopTracking();
     super.dispose();
+  }
+
+  void _connectWebSocket() {
+    final route = widget.selectedRoute;
+    final journeyId = route != null ? route['id']?.toString() ?? 'j_demo' : 'j_demo';
+    
+    SocketService.trackJourney(
+      journeyId,
+      (data) {
+        if (!mounted) return;
+        setState(() {
+          if (data['type'] == 'connection_delay') {
+            _delayText = "45 min delay";
+            _connectionShieldActive = true;
+            _shieldMessage = data['message'] ?? 'Connection delayed.';
+            _showConnectionDelayDialog(data['message'] ?? 'Connection delayed.');
+          } else if (data['type'] == 'traffic_alert') {
+            _delayText = "${data['delay_min']} min delay";
+            _showTrafficAlertSnackBar(data['message'] ?? 'Heavy traffic detected.');
+          } else {
+            _delayText = "On Time";
+          }
+        });
+      },
+      onStarted: (data) {
+        debugPrint("Tracking started: $data");
+      }
+    );
+  }
+
+  void _showConnectionDelayDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surface,
+        title: Row(
+          children: const [
+            Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 24),
+            SizedBox(width: 8),
+            Text('Connection Protection', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: Text(
+          message,
+          style: const TextStyle(color: AppTheme.softWhite, fontSize: 14, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK', style: TextStyle(color: AppTheme.accentGreen, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showTrafficAlertSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFFCC5E03),
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            const Icon(Icons.traffic, color: Colors.white, size: 16),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _setupRoute() {
@@ -282,7 +362,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       }
 
       _etaText = leg['arrival'] ?? '--:--';
-      _delayText = activeLegIndex % 3 == 1 ? "2 min delay" : "On Time";
+      if (_connectionShieldActive) {
+        _delayText = "45 min delay";
+        _nextStopText = "⚠️ delay alert: Connection shield has rescheduled connecting cab to prevent cancellation.";
+      } else {
+        _delayText = activeLegIndex % 3 == 1 ? "2 min delay" : "On Time";
+      }
     } else {
       // Fallback static simulation details
       _activeLegName = "12671 - KSR Bengaluru Express";
@@ -407,6 +492,39 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               ],
             ),
           ),
+          if (_connectionShieldActive) ...[
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.blueAccent.withOpacity(0.08),
+                border: Border.all(color: Colors.blueAccent.withOpacity(0.2)),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.shield, color: Colors.blueAccent, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Connection Shield Protected',
+                          style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _shieldMessage,
+                          style: const TextStyle(color: AppTheme.mutedText, fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           
           // Simulation Map area
           Expanded(

@@ -7,6 +7,10 @@ class LocationSearchField extends StatefulWidget {
   final TextEditingController controller;
   final void Function(LocationResult result) onLocationSelected;
   final Widget? prefixIcon;
+  final InputDecoration? decoration;
+  final TextStyle? style;
+  final ValueChanged<String>? onSubmitted;
+  final TextInputAction? textInputAction;
 
   const LocationSearchField({
     super.key,
@@ -14,6 +18,10 @@ class LocationSearchField extends StatefulWidget {
     required this.controller,
     required this.onLocationSelected,
     this.prefixIcon,
+    this.decoration,
+    this.style,
+    this.onSubmitted,
+    this.textInputAction,
   });
 
   @override
@@ -26,6 +34,7 @@ class _LocationSearchFieldState extends State<LocationSearchField> {
   Timer?           _debounce;
   List<LocationResult> _results = [];
   bool             _loading     = false;
+  final Object     _tapRegionGroupId = Object();
 
   @override
   void dispose() {
@@ -54,37 +63,40 @@ class _LocationSearchFieldState extends State<LocationSearchField> {
           link:        _layerLink,
           showWhenUnlinked: false,
           offset:      Offset(0, size.height + 4),
-          child: Material(
-            elevation:    6,
-            borderRadius: BorderRadius.circular(12),
-            child: ListView.separated(
-              padding:     EdgeInsets.zero,
-              shrinkWrap:  true,
-              itemCount:   _results.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (_, i) {
-                final r = _results[i];
-                return ListTile(
-                  dense:       true,
-                  leading:     const Icon(Icons.location_on_outlined, size: 18),
-                  title:       Text(
-                    r.shortName,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                  ),
-                  subtitle:    Text(
-                    r.displayName,
-                    maxLines:   1,
-                    overflow:   TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  onTap: () {
-                    widget.controller.text = r.displayName;
-                    widget.onLocationSelected(r);
-                    _removeOverlay();
-                    setState(() => _results = []);
-                  },
-                );
-              },
+          child: TapRegion(
+            groupId: _tapRegionGroupId,
+            child: Material(
+              elevation:    6,
+              borderRadius: BorderRadius.circular(12),
+              child: ListView.separated(
+                padding:     EdgeInsets.zero,
+                shrinkWrap:  true,
+                itemCount:   _results.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (_, i) {
+                  final r = _results[i];
+                  return ListTile(
+                    dense:       true,
+                    leading:     const Icon(Icons.location_on_outlined, size: 18),
+                    title:       Text(
+                      r.shortName,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                    ),
+                    subtitle:    Text(
+                      r.displayName,
+                      maxLines:   1,
+                      overflow:   TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    onTap: () {
+                      widget.controller.text = r.displayName;
+                      widget.onLocationSelected(r);
+                      _removeOverlay();
+                      setState(() => _results = []);
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -115,34 +127,47 @@ class _LocationSearchFieldState extends State<LocationSearchField> {
 
   @override
   Widget build(BuildContext context) {
-    return CompositedTransformTarget(
-      link: _layerLink,
-      child: TextField(
-        controller: widget.controller,
-        onChanged:  _onChanged,
-        decoration: InputDecoration(
+    final defaultDeco = widget.decoration ?? InputDecoration(
           hintText:     widget.hint,
           prefixIcon:   widget.prefixIcon ?? const Icon(Icons.search),
-          suffixIcon:   _loading
-              ? const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: SizedBox(
-                    width: 16, height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                )
-              : widget.controller.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        widget.controller.clear();
-                        _removeOverlay();
-                        setState(() => _results = []);
-                      },
-                    )
-                  : null,
           border:          OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           contentPadding:  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        );
+
+    final resolvedDeco = defaultDeco.copyWith(
+      suffixIcon: _loading
+          ? const Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox(
+                width: 16, height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          : (widget.controller.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear, size: 18),
+                  onPressed: () {
+                    widget.controller.clear();
+                    _removeOverlay();
+                    setState(() => _results = []);
+                  },
+                )
+              : null),
+    );
+
+    return CompositedTransformTarget(
+      link: _layerLink,
+      child: TapRegion(
+        groupId: _tapRegionGroupId,
+        behavior: HitTestBehavior.translucent,
+        onTapOutside: (_) => _removeOverlay(),
+        child: TextField(
+          controller: widget.controller,
+          onChanged:  _onChanged,
+          onSubmitted: widget.onSubmitted,
+          textInputAction: widget.textInputAction,
+          style: widget.style,
+          decoration: resolvedDeco,
         ),
       ),
     );

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart' show TimeOfDay;
 import 'api_config.dart';
 
 class ApiService {
-  static const String baseUrl = '${ApiConfig.baseUrl}/api';
+  static String get baseUrl => '${ApiConfig.baseUrl}/api';
 
   static Future<String?> _getToken() async {
     final p = await SharedPreferences.getInstance();
@@ -74,6 +74,11 @@ class ApiService {
     required double toLng,
     required String toName,
     String? departureTime,
+    bool ownVehicle = false,
+    String priority = 'balanced',
+    int passengers = 1,
+    String luggage = 'cabin',
+    String vibe = 'default',
   }) async {
     final now = TimeOfDay.now();
     final hh  = now.hour.toString().padLeft(2, '0');
@@ -86,6 +91,13 @@ class ApiService {
         'from': { 'lat': fromLat, 'lng': fromLng, 'name': fromName },
         'to':   { 'lat': toLat,   'lng': toLng,   'name': toName   },
         'departureTime': departureTime ?? '$hh:$mm',
+        'preferences': {
+          'ownVehicle': ownVehicle,
+          'priority': priority,
+          'passengers': passengers,
+          'luggage': luggage,
+          'vibe': vibe,
+        }
       }),
     );
 
@@ -93,6 +105,40 @@ class ApiService {
       return jsonDecode(res.body);
     }
     throw Exception('Journey plan failed: ${res.body}');
+  }
+
+  // ── Group Trip Sync REST API ─────────────────────────────────
+  static Future<Map<String, dynamic>> createGroupSession({
+    required String name,
+    required double lat,
+    required double lng,
+  }) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/group/create'),
+      headers: await _headers,
+      body: jsonEncode({
+        'destination': {
+          'name': name,
+          'lat': lat,
+          'lng': lng,
+        }
+      }),
+    );
+    if (res.statusCode == 200) {
+      return jsonDecode(res.body);
+    }
+    throw Exception('Failed to create group session: ${res.body}');
+  }
+
+  static Future<Map<String, dynamic>> getGroupSession(String code) async {
+    final res = await http.get(
+      Uri.parse('$baseUrl/group/$code'),
+      headers: await _headers,
+    );
+    if (res.statusCode == 200) {
+      return jsonDecode(res.body);
+    }
+    throw Exception('Failed to fetch group session: ${res.body}');
   }
 
   // ── Autocomplete — call on every keystroke ──────────────────
@@ -161,4 +207,7 @@ class ApiService {
 
   static Future<Map<String, dynamic>> createBooking(Map<String, dynamic> booking) async =>
     await _post('/users/bookings', booking);
+
+  static Future<Map<String, dynamic>> checkinBooking(String bookingId, String seatPreference) async =>
+    await _post('/users/bookings/$bookingId/checkin', {'seatPreference': seatPreference});
 }

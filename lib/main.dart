@@ -8,9 +8,8 @@ import 'services/api_config.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Fire-and-forget: wake up Render backend in background
-  // while the app continues loading — no delay to the user
-  ApiConfig.ping();
+  // Initialize API config: checks if local server is running, falls back to Render if not.
+  await ApiConfig.initialize();
 
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('token');

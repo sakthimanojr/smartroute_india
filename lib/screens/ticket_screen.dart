@@ -7,6 +7,9 @@ class TicketScreen extends StatelessWidget {
   final String to;
   final int cost;
   final dynamic selectedRoute;
+  final int passengers;
+  final List<String> passengerNames;
+  final Map<int, Set<String>> selectedSeatsPerLeg;
 
   const TicketScreen({
     super.key,
@@ -14,6 +17,9 @@ class TicketScreen extends StatelessWidget {
     required this.to,
     required this.cost,
     this.selectedRoute,
+    this.passengers = 1,
+    this.passengerNames = const [],
+    this.selectedSeatsPerLeg = const {},
   });
 
   Color _getModeColor(String mode) {
@@ -69,8 +75,22 @@ class TicketScreen extends StatelessWidget {
         ),
         title: const Text('My Ticket', style: TextStyle(color: AppTheme.softWhite, fontSize: 16, fontWeight: FontWeight.bold)),
         actions: [
-          IconButton(icon: const Icon(Icons.download_outlined, color: AppTheme.softWhite), onPressed: () {}),
-          IconButton(icon: const Icon(Icons.share_outlined, color: AppTheme.softWhite), onPressed: () {}),
+          IconButton(
+            icon: const Icon(Icons.download_outlined, color: AppTheme.softWhite), 
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Downloading multi-modal ticket offline PDF...'), backgroundColor: AppTheme.accentGreen),
+              );
+            }
+          ),
+          IconButton(
+            icon: const Icon(Icons.share_outlined, color: AppTheme.softWhite), 
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Preparing secure sharing link for your ticket...'), backgroundColor: AppTheme.accentGreen),
+              );
+            }
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -158,18 +178,78 @@ class TicketScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   const Text('25 May 2026', style: TextStyle(color: AppTheme.mutedText, fontSize: 13)),
-                  
+                  const SizedBox(height: 12),
+
+                  // Passenger names list
+                  if (passengerNames.isNotEmpty)
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.all(12),
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: AppTheme.background,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppTheme.borderGlow),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('PASSENGERS', style: TextStyle(color: AppTheme.mutedTextDark, fontSize: 10, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 6),
+                          ...passengerNames.map((name) => Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.person, color: AppTheme.accentGreen, size: 14),
+                                const SizedBox(width: 6),
+                                Text(name, style: const TextStyle(color: AppTheme.softWhite, fontSize: 13, fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                          )),
+                        ],
+                      ),
+                    ),
+
+                  // Carbon Neutral Journey Offset status
+                  if (selectedRoute != null && selectedRoute['carbon_co2_kg'] != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.greenAccent.withOpacity(0.08),
+                        border: Border.all(color: Colors.greenAccent.withOpacity(0.2)),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.eco, color: Colors.greenAccent, size: 18),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Carbon Neutral Journey', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 2),
+                                Text('${selectedRoute['carbon_co2_kg']} kg of CO₂ emissions fully offsetted!', style: const TextStyle(color: AppTheme.mutedText, fontSize: 11)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: Divider(color: AppTheme.borderGlow, height: 1, indent: 16, endIndent: 16),
                   ),
-
-                  // Journey Legs (Dynamic if available, else hardcoded fallback)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Column(
                       children: legs.isNotEmpty
-                          ? legs.map<Widget>((leg) {
+                          ? List.generate(legs.length, (i) {
+                              final leg = legs[i];
                               final mode = leg['mode'] ?? 'Walk';
                               final operator = leg['operator'] ?? leg['detail'] ?? mode;
                               final number = leg['number'] ?? leg['train_number'] ?? '';
@@ -178,6 +258,24 @@ class TicketScreen extends StatelessWidget {
                               final fromSt = leg['from'] ?? leg['from_station'] ?? from;
                               final toSt = leg['to'] ?? leg['to_station'] ?? to;
 
+                              final seats = selectedSeatsPerLeg[i];
+                              final seatNo = seats != null && seats.isNotEmpty ? seats.join(', ') : null;
+
+                              String defaultSeat = 'Confirmed Seat / Ticket';
+                              if (mode == 'Walk') {
+                                defaultSeat = 'Walking route segment';
+                              } else if (seatNo != null) {
+                                defaultSeat = mode == 'Train' 
+                                    ? 'Coach S4, Seat $seatNo'
+                                    : 'Seat $seatNo';
+                              } else {
+                                if (mode == 'Train') {
+                                  defaultSeat = 'Coach S4, Seat 23 (Lower)';
+                                } else if (mode == 'Bus') {
+                                  defaultSeat = 'Seat 14 (Window)';
+                                }
+                              }
+
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 16),
                                 child: _TicketLeg(
@@ -185,16 +283,10 @@ class TicketScreen extends StatelessWidget {
                                   color: _getModeColor(mode),
                                   title: number.isNotEmpty ? '$number - $operator' : operator,
                                   subtitle: '$startTime $fromSt → $endTime $toSt',
-                                  seatInfo: mode == 'Walk' 
-                                      ? 'Walking route segment'
-                                      : mode == 'Train' 
-                                          ? 'Coach S4, Seat 23 (Lower)' 
-                                          : mode == 'Bus' 
-                                              ? 'Seat 14 (Window)' 
-                                              : 'Confirmed Seat / Ticket',
+                                  seatInfo: defaultSeat,
                                 ),
                               );
-                            }).toList()
+                            })
                           : [
                               const _TicketLeg(
                                 icon: Icons.train,
@@ -242,7 +334,11 @@ class TicketScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () {},
+                    onPressed: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Preparing secure sharing link for your ticket...'), backgroundColor: AppTheme.accentGreen),
+                      );
+                    },
                     icon: const Icon(Icons.share, size: 18, color: AppTheme.mutedTextDark),
                     label: const Text('Share Ticket', style: TextStyle(color: AppTheme.softWhite, fontWeight: FontWeight.bold)),
                     style: OutlinedButton.styleFrom(
